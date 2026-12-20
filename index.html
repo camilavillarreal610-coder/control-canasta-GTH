@@ -110,16 +110,51 @@ const resultado = document.getElementById('resultado');
 const botonRegistrar = document.getElementById('registrar');
 const botonNuevo = document.getElementById('nuevo');
 
-function consultarAPI(accion,dni){
-  return new Promise((resolve,reject)=>{
+function consultarAPI(accion, dni) {
+  return new Promise((resolve, reject) => {
     const callback = 'gth_' + Date.now() + '_' +
-      Math.random().toString(36).slice(2);
+      Math.random().toString(36).substring(2, 10);
 
     const script = document.createElement('script');
-    const temporizador = setTimeout(()=>{
-      limpiar();
-      reject(new Error('Tiempo de espera agotado. Intenta nuevamente.'));
-    },15000);
+    let terminado = false;
+
+    const temporizador = setTimeout(() => {
+      finalizar();
+      reject(new Error('El servidor tardó demasiado en responder.'));
+    }, 25000);
+
+    function finalizar() {
+      if (terminado) return;
+      terminado = true;
+      clearTimeout(temporizador);
+      delete window[callback];
+      script.remove();
+    }
+
+    window[callback] = function(datos) {
+      finalizar();
+      resolve(datos);
+    };
+
+    script.onerror = function() {
+      finalizar();
+      reject(new Error(
+        'No se pudo cargar la respuesta de Google Apps Script.'
+      ));
+    };
+
+    const url = new URL(API);
+    url.searchParams.set('accion', accion);
+    url.searchParams.set('dni', dni);
+    url.searchParams.set('callback', callback);
+    url.searchParams.set('_', Date.now());
+
+    script.async = true;
+    script.src = url.toString();
+
+    document.body.appendChild(script);
+  });
+}
 
     function limpiar(){
       clearTimeout(temporizador);
