@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTH | Control de Canastas</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f2f5f3;
+  color:#202820;
+}
+header{
+  background:#174d35;
+  color:white;
+  padding:18px;
+  text-align:center;
+}
+header h2{margin:0;font-size:21px}
+main{
+  max-width:460px;
+  margin:18px auto;
+  padding:14px;
+}
+.card{
+  background:white;
+  padding:17px;
+  border-radius:14px;
+  box-shadow:0 2px 10px #00000012;
+}
+#reader{
+  width:100%;
+  overflow:hidden;
+  border-radius:10px;
+}
+#estado{
+  margin:14px 0;
+  padding:13px;
+  border-radius:9px;
+  background:#edf1ee;
+  text-align:center;
+  font-weight:bold;
+}
+#resultado{
+  display:none;
+  margin-top:12px;
+  padding:15px;
+  border-radius:10px;
+  background:#f1f5f2;
+  line-height:1.7;
+}
+button{
+  width:100%;
+  padding:14px;
+  border:0;
+  border-radius:9px;
+  background:#174d35;
+  color:white;
+  font-size:16px;
+  font-weight:bold;
+  margin-top:12px;
+}
+button:disabled{opacity:.5}
+#nuevo{display:none;background:#52665a}
+small{color:#657067}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>GTH | CONTROL DE CANASTAS</h2>
+  <small style="color:white">Registro de entrega de canastas</small>
+</header>
+
+<main>
+  <div class="card">
+
+    <div id="estado">Iniciando cámara...</div>
+
+    <div id="reader"></div>
+
+    <div id="resultado"></div>
+
+    <button id="registrar" style="display:none">
+      CONFIRMAR ENTREGA
+    </button>
+
+    <button id="nuevo">
+      ESCANEAR SIGUIENTE TRABAJADOR
+    </button>
+
+  </div>
+</main>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbx8fjLgeRjT6JGSdqCoX211W4yYZg4AB6z8ZSim9MB2APEc8-kP_OKo-OYlWeQQPxel/exec';
+
+let scanner;
+let dniActual = '';
+let ocupado = false;
+let callbackPendiente = false;
+
+const estado = document.getElementById('estado');
+const resultado = document.getElementById('resultado');
+const botonRegistrar = document.getElementById('registrar');
+const botonNuevo = document.getElementById('nuevo');
+
+function consultarAPI(accion,dni){
+  return new Promise((resolve,reject)=>{
+    const callback = 'gth_' + Date.now() + '_' +
+      Math.random().toString(36).slice(2);
+
+    const script = document.createElement('script');
+    const temporizador = setTimeout(()=>{
+      limpiar();
+      reject(new Error('Tiempo de espera agotado. Intenta nuevamente.'));
+    },15000);
+
+    function limpiar(){
+      clearTimeout(temporizador);
+      delete window[callback];
+      script.remove();
+    }
+
+    window[callback] = datos=>{
+      limpiar();
+      resolve(datos);
+    };
+
+    script.onerror=()=>{
+      limpiar();
+      reject(new Error('No se pudo conectar con el servidor.'));
+    };
+
+    const url = new URL(API);
+    url.searchParams.set('accion',accion);
+    url.searchParams.set('dni',dni);
+    url.searchParams.set('callback',callback);
+
+    script.src=url.toString();
+    document.body.appendChild(script);
+  });
+}
+
+async function iniciarCamara(){
+  try{
+    scanner = new Html5Qrcode('reader');
+
+    await scanner.start(
+      {facingMode:'environment'},
+      {
+        fps:10,
+        qrbox:{width:240,height:180},
+        aspectRatio:1
+      },
+      codigo=>{
+        if(ocupado)return;
+        procesarDNI(codigo);
+      },
+      ()=>{}
+    );
+
+    estado.textContent='Cámara activa. Escanea el QR del trabajador.';
+  }catch(error){
+    estado.textContent='No se pudo abrir la cámara. Abre el enlace en Safari o Chrome y permite el acceso.';
+  }
+}
+
+async function detenerCamara(){
+  if(scanner && scanner.isScanning){
+    await scanner.stop();
+  }
+}
+
+function extraerDNI(codigo){
+  const limpio=String(codigo).trim();
+
+  if(/^\d{8}$/.test(limpio))return limpio;
+
+  const coincidencia=limpio.match(/\b\d{8}\b/);
+
+  return coincidencia ? coincidencia[0] : '';
+}
+
+async function procesarDNI(codigo){
+  ocupado=true;
+
+  dniActual=extraerDNI(codigo);
+
+  await detenerCamara();
+
+  if(!dniActual){
+    estado.textContent='El QR no contiene un DNI válido.';
+    botonNuevo.style.display='block';
+    return;
+  }
+
+  estado.textContent='Consultando trabajador...';
+
+  try{
+    const respuesta=await consultarAPI('buscar',dniActual);
+
+    if(!respuesta.correcto){
+      throw new Error(respuesta.mensaje);
+    }
+
+    const t=respuesta.datos;
+
+    resultado.style.display='block';
+    resultado.innerHTML=`
+      <b>Trabajador:</b> ${escapar(t.nombre)}<br>
+      <b>DNI:</b> ${escapar(t.dni)}<br>
+      <b>Área:</b> ${escapar(t.area || '-')}<br>
+      <b>Ingreso:</b> ${escapar(t.ingreso)}<br>
+      <b>Campaña:</b> ${escapar(t.nombreCampana)}<br>
+      <b>Elegible:</b> ${t.elegible?'SÍ':'NO'}<br>
+      <b>Entrega previa:</b> ${t.yaEntregado?'SÍ':'NO'}
+    `;
+
+    if(!t.elegible){
+      estado.textContent='TRABAJADOR NO ELEGIBLE';
+      resultado.style.background='#ffe7e7';
+    }else if(t.yaEntregado){
+      estado.textContent='CANASTA YA ENTREGADA';
+      resultado.style.background='#fff0d9';
+    }else{
+      estado.textContent='TRABAJADOR ELEGIBLE';
+      resultado.style.background='#e5f5e9';
+      botonRegistrar.style.display='block';
+    }
+
+    botonNuevo.style.display='block';
+
+  }catch(error){
+    estado.textContent=error.message;
+    resultado.style.display='none';
+    botonNuevo.style.display='block';
+  }
+}
+
+function escapar(valor){
+  return String(valor ?? '').replace(/[&<>"']/g,c=>({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  })[c]);
+}
+
+botonRegistrar.addEventListener('click',async()=>{
+  botonRegistrar.disabled=true;
+  estado.textContent='Registrando entrega...';
+
+  try{
+    const respuesta=await consultarAPI('registrar',dniActual);
+
+    if(!respuesta.correcto){
+      throw new Error(respuesta.mensaje);
+    }
+
+    estado.textContent='¡ENTREGA REGISTRADA CORRECTAMENTE!';
+    resultado.innerHTML+='<br><b>Estado:</b> ENTREGA REGISTRADA';
+
+  }catch(error){
+    estado.textContent=error.message;
+  }
+
+  botonRegistrar.style.display='none';
+  botonNuevo.style.display='block';
+});
+
+botonNuevo.addEventListener('click',async()=>{
+  dniActual='';
+  ocupado=false;
+  resultado.style.display='none';
+  resultado.innerHTML='';
+  botonRegistrar.style.display='none';
+  botonRegistrar.disabled=false;
+  botonNuevo.style.display='none';
+  estado.textContent='Preparando cámara...';
+  await iniciarCamara();
+});
+
+iniciarCamara();
+</script>
+
+</body>
+</html>
