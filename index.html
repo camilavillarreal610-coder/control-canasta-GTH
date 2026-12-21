@@ -5,43 +5,145 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#174d35">
 <title>GTH | Control de Canastas</title>
+
 <script src="https://unpkg.com/html5-qrcode"></script>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f2f5f3;color:#202820}
-header{background:#174d35;color:white;padding:22px 12px;text-align:center}
-header h2{margin:0;font-size:22px}
-header p{margin:8px 0 0;font-size:15px}
-main{max-width:480px;margin:20px auto;padding:14px}
-.card{background:white;padding:17px;border-radius:17px;box-shadow:0 3px 12px #00000012}
-#estado{padding:14px;border-radius:10px;background:#edf1ee;text-align:center;font-weight:bold;margin-bottom:15px}
-#reader{width:100%;overflow:hidden;border-radius:12px}
-#resultado{display:none;margin-top:15px;padding:16px;border-radius:10px;line-height:1.8;overflow-wrap:anywhere}
-button{width:100%;padding:16px 10px;margin-top:13px;border:0;border-radius:10px;background:#174d35;color:white;font-size:16px;font-weight:bold}
-button:disabled{opacity:.5}
-#nuevo{display:none;background:#52665a}
-#registrar{display:none}
-#ayuda{text-align:center;color:#68736c;font-size:12px;margin-top:16px}
+
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f2f5f3;
+  color:#202820;
+}
+
+header{
+  background:#174d35;
+  color:white;
+  padding:22px 12px;
+  text-align:center;
+}
+
+header h2{
+  margin:0;
+  font-size:22px;
+}
+
+header p{
+  margin:8px 0 0;
+  font-size:15px;
+}
+
+main{
+  max-width:480px;
+  margin:20px auto;
+  padding:14px;
+}
+
+.card{
+  background:white;
+  padding:17px;
+  border-radius:17px;
+  box-shadow:0 3px 12px #00000012;
+}
+
+#estado{
+  padding:14px;
+  border-radius:10px;
+  background:#edf1ee;
+  text-align:center;
+  font-weight:bold;
+  margin-bottom:15px;
+  overflow-wrap:anywhere;
+}
+
+#reader{
+  width:100%;
+  overflow:hidden;
+  border-radius:12px;
+}
+
+#resultado{
+  display:none;
+  margin-top:15px;
+  padding:16px;
+  border-radius:10px;
+  line-height:1.8;
+  overflow-wrap:anywhere;
+}
+
+button{
+  width:100%;
+  padding:16px 10px;
+  margin-top:13px;
+  border:0;
+  border-radius:10px;
+  background:#174d35;
+  color:white;
+  font-size:16px;
+  font-weight:bold;
+}
+
+button:disabled{
+  opacity:.5;
+}
+
+#nuevo{
+  display:none;
+  background:#52665a;
+}
+
+#registrar{
+  display:none;
+}
+
+#ayuda{
+  text-align:center;
+  color:#68736c;
+  font-size:12px;
+  margin-top:16px;
+}
 </style>
 </head>
+
 <body>
+
 <header>
-<h2>GTH | CONTROL DE CANASTAS</h2>
-<p>Registro de entrega de canastas</p>
+  <h2>GTH | CONTROL DE CANASTAS</h2>
+  <p>Registro de entrega de canastas</p>
 </header>
+
 <main>
 <div class="card">
-<div id="estado">Comprobando conexión...</div>
-<div id="reader"></div>
-<div id="resultado"></div>
-<button id="registrar" disabled>CONFIRMAR ENTREGA</button>
-<button id="nuevo">ESCANEAR SIGUIENTE TRABAJADOR</button>
-<div id="ayuda">Sistema de control de entregas GTH</div>
+
+  <div id="estado">Comprobando conexión...</div>
+
+  <div id="reader"></div>
+
+  <div id="resultado"></div>
+
+  <button id="registrar" disabled>
+    CONFIRMAR ENTREGA
+  </button>
+
+  <button id="nuevo">
+    ESCANEAR SIGUIENTE TRABAJADOR
+  </button>
+
+  <div id="ayuda">
+    Sistema de control de entregas GTH
+  </div>
+
 </div>
 </main>
 
 <script>
 'use strict';
+
+/* =================================
+   1. CONEXIÓN CON GOOGLE APPS SCRIPT
+================================= */
 
 const API = 'https://script.google.com/macros/s/AKfycbx8fjLgeRjT6JGSdqCoX211W4yYZg4AB6z8ZSim9MB2APEc8-kP_OKo-OYlWeQQPxel/exec';
 
@@ -53,184 +155,415 @@ const botonNuevo = document.getElementById('nuevo');
 let scanner = null;
 let dniActual = '';
 let ocupado = false;
+let conexionLista = false;
+
+/* =================================
+   2. CONSULTA JSONP
+================================= */
 
 function consultarAPI(accion, dni = '') {
+
   return new Promise((resolve, reject) => {
-    const callback = 'gth_' + Date.now() + '_' +
-      Math.random().toString(36).slice(2, 10);
+
+    const callback = 'gth_' +
+      Date.now() + '_' +
+      Math.random().toString(36).substring(2, 12);
+
     const script = document.createElement('script');
+
     let terminado = false;
+    let recibida = false;
+
+    const url = new URL(API);
+
+    url.searchParams.set('accion', accion);
+    url.searchParams.set('callback', callback);
+    url.searchParams.set('_', Date.now());
+
+    if (dni) {
+      url.searchParams.set('dni', dni);
+    }
 
     const temporizador = setTimeout(() => {
       finalizar();
-      reject(new Error('Tiempo agotado al consultar el servidor.'));
-    }, 20000);
+
+      reject(new Error(
+        'Tiempo agotado. Google Apps Script no respondió.'
+      ));
+
+    }, 25000);
 
     function finalizar() {
       if (terminado) return;
+
       terminado = true;
+
       clearTimeout(temporizador);
-      delete window[callback];
+
+      try {
+        delete window[callback];
+      } catch(e) {
+        window[callback] = undefined;
+      }
+
       script.remove();
     }
 
-    window[callback] = datos => {
+    window[callback] = function(datos) {
+
+      recibida = true;
+
       finalizar();
+
+      if (!datos || typeof datos !== 'object') {
+        reject(new Error('El servidor devolvió una respuesta inválida.'));
+        return;
+      }
+
       resolve(datos);
     };
 
-    script.onerror = () => {
+    script.onerror = function() {
+
       finalizar();
-      reject(new Error('No se pudo cargar la respuesta del servidor.'));
+
+      reject(new Error(
+        'Safari no pudo cargar el archivo de respuesta de Google Apps Script. Revisa la implementación y la URL.'
+      ));
     };
 
-    const url = new URL(API);
-    url.searchParams.set('accion', accion);
-    if (dni) url.searchParams.set('dni', dni);
-    url.searchParams.set('callback', callback);
-    url.searchParams.set('_', String(Date.now()));
+    script.onload = function() {
 
-    script.src = url.toString();
+      if (!recibida && !terminado) {
+
+        finalizar();
+
+        reject(new Error(
+          'El servidor cargó, pero no ejecutó la respuesta JSONP. Verifica doGet y responderJSONP.'
+        ));
+      }
+    };
+
     script.async = true;
+    script.src = url.toString();
+
     document.head.appendChild(script);
+
   });
 }
 
+/* =================================
+   3. SEGURIDAD DE TEXTO
+================================= */
+
 function escapar(valor) {
+
   return String(valor ?? '').replace(/[&<>"']/g, c => ({
-    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
   })[c]);
 }
 
+/* =================================
+   4. PROBAR CONEXIÓN
+================================= */
+
 async function probarConexion() {
+
   try {
+
+    estado.textContent = 'Comprobando conexión...';
+
     const respuesta = await consultarAPI('prueba');
+
     if (!respuesta || !respuesta.correcto) {
-      throw new Error(respuesta?.mensaje || 'Respuesta inválida.');
+      throw new Error(
+        respuesta?.mensaje || 'Respuesta incorrecta del servidor.'
+      );
     }
+
+    conexionLista = true;
+
     estado.textContent = 'Conexión correcta. Activando cámara...';
+
     await iniciarCamara();
-  } catch (error) {
+
+  } catch(error) {
+
+    conexionLista = false;
+
     estado.textContent = 'ERROR DE CONEXIÓN: ' + error.message;
+
+    botonNuevo.style.display = 'none';
+    botonRegistrar.style.display = 'none';
   }
 }
 
+/* =================================
+   5. ACTIVAR CÁMARA
+================================= */
+
 async function iniciarCamara() {
+
   try {
+
     botonNuevo.style.display = 'none';
-    if (!window.Html5Qrcode) throw new Error('No se cargó el lector QR.');
-    if (!scanner) scanner = new Html5Qrcode('reader');
+
+    if (!conexionLista) {
+      throw new Error('Primero debes conectar con el servidor.');
+    }
+
+    if (!window.Html5Qrcode) {
+      throw new Error('No se pudo cargar el lector QR.');
+    }
+
+    if (!scanner) {
+      scanner = new Html5Qrcode('reader');
+    }
 
     await scanner.start(
-      {facingMode:'environment'},
-      {fps:10,qrbox:{width:240,height:180},aspectRatio:1},
-      codigo => {if (!ocupado) procesarQR(codigo);},
+
+      { facingMode: 'environment' },
+
+      {
+        fps: 10,
+        qrbox: {
+          width: 240,
+          height: 180
+        },
+        aspectRatio: 1
+      },
+
+      codigo => {
+
+        if (!ocupado) {
+          procesarQR(codigo);
+        }
+
+      },
+
       () => {}
+
     );
+
     estado.textContent = 'CÁMARA ACTIVA. ESCANEA EL QR.';
-  } catch (error) {
-    estado.textContent = 'No se pudo abrir la cámara. Permite el acceso desde Safari o Chrome.';
+
+  } catch(error) {
+
+    estado.textContent =
+      'No se pudo abrir la cámara. Permite el acceso desde Safari.';
+
     botonNuevo.style.display = 'block';
   }
 }
 
+/* =================================
+   6. DETENER CÁMARA
+================================= */
+
 async function detenerCamara() {
-  if (scanner && scanner.isScanning) await scanner.stop();
+
+  if (scanner && scanner.isScanning) {
+    await scanner.stop();
+  }
 }
 
+/* =================================
+   7. EXTRAER DNI
+================================= */
+
 function extraerDNI(codigo) {
+
   const texto = String(codigo).trim();
-  if (/^\d{8}$/.test(texto)) return texto;
-  const coincidencia = texto.match(/(?:^|\D)(\d{8})(?:\D|$)/);
+
+  if (/^\d{8}$/.test(texto)) {
+    return texto;
+  }
+
+  const coincidencia = texto.match(
+    /(?:^|\D)(\d{8})(?:\D|$)/
+  );
+
   return coincidencia ? coincidencia[1] : '';
 }
 
+/* =================================
+   8. BUSCAR TRABAJADOR
+================================= */
+
 async function procesarQR(codigo) {
+
   ocupado = true;
-  dniActual = extraerDNI(codigo);
+
   botonRegistrar.style.display = 'none';
   botonRegistrar.disabled = true;
 
+  dniActual = extraerDNI(codigo);
+
   try {
+
     await detenerCamara();
-    if (!dniActual) throw new Error('El QR no contiene un DNI válido de 8 dígitos.');
+
+    if (!dniActual) {
+      throw new Error(
+        'El QR no contiene un DNI válido de 8 dígitos.'
+      );
+    }
 
     estado.textContent = 'Consultando trabajador...';
-    const respuesta = await consultarAPI('buscar', dniActual);
+
+    const respuesta = await consultarAPI(
+      'buscar',
+      dniActual
+    );
+
     if (!respuesta || !respuesta.correcto) {
-      throw new Error(respuesta?.mensaje || 'No se encontró al trabajador.');
+      throw new Error(
+        respuesta?.mensaje || 'No se encontró al trabajador.'
+      );
     }
 
     const t = respuesta.datos;
+
+    if (!t) {
+      throw new Error('El servidor no devolvió los datos del trabajador.');
+    }
+
     resultado.style.display = 'block';
+
     resultado.innerHTML = `
-      <b>TRABAJADOR:</b><br>${escapar(t.nombre)}<br><br>
+      <b>TRABAJADOR:</b><br>
+      ${escapar(t.nombre)}<br><br>
+
       <b>DNI:</b> ${escapar(t.dni)}<br>
+
       <b>ÁREA:</b> ${escapar(t.area || '-')}<br>
-      <b>FECHA DE INGRESO:</b> ${escapar(t.ingreso)}<br>
-      <b>CAMPAÑA:</b> ${escapar(t.nombreCampana)}<br>
-      <b>ELEGIBLE:</b> ${t.elegible ? 'SÍ' : 'NO'}<br>
-      <b>ENTREGA PREVIA:</b> ${t.yaEntregado ? 'SÍ' : 'NO'}
+
+      <b>FECHA DE INGRESO:</b>
+      ${escapar(t.ingreso)}<br>
+
+      <b>CAMPAÑA:</b>
+      ${escapar(t.nombreCampana)}<br>
+
+      <b>ELEGIBLE:</b>
+      ${t.elegible ? 'SÍ' : 'NO'}<br>
+
+      <b>ENTREGA PREVIA:</b>
+      ${t.yaEntregado ? 'SÍ' : 'NO'}
     `;
 
     if (!t.elegible) {
+
       estado.textContent = 'TRABAJADOR NO ELEGIBLE';
+
       resultado.style.background = '#ffe7e7';
+
     } else if (t.yaEntregado) {
+
       estado.textContent = 'CANASTA YA ENTREGADA';
+
       resultado.style.background = '#fff0d9';
+
     } else {
+
       estado.textContent = 'TRABAJADOR ELEGIBLE';
+
       resultado.style.background = '#e5f5e9';
+
       botonRegistrar.style.display = 'block';
       botonRegistrar.disabled = false;
     }
 
     botonNuevo.style.display = 'block';
 
-  } catch (error) {
+  } catch(error) {
+
     estado.textContent = error.message;
+
     botonNuevo.style.display = 'block';
   }
 }
 
+/* =================================
+   9. CONFIRMAR ENTREGA
+================================= */
+
 botonRegistrar.addEventListener('click', async () => {
-  if (!dniActual || botonRegistrar.disabled) return;
+
+  if (!dniActual || botonRegistrar.disabled) {
+    return;
+  }
 
   botonRegistrar.disabled = true;
+
   estado.textContent = 'Registrando entrega...';
 
   try {
-    const respuesta = await consultarAPI('registrar', dniActual);
+
+    const respuesta = await consultarAPI(
+      'registrar',
+      dniActual
+    );
+
     if (!respuesta || !respuesta.correcto) {
-      throw new Error(respuesta?.mensaje || 'No se pudo registrar.');
+      throw new Error(
+        respuesta?.mensaje || 'No se pudo registrar la entrega.'
+      );
     }
 
-    estado.textContent = '¡ENTREGA REGISTRADA CORRECTAMENTE!';
-    resultado.innerHTML += '<br><b>ESTADO:</b> ENTREGA REGISTRADA';
+    estado.textContent =
+      '¡ENTREGA REGISTRADA CORRECTAMENTE!';
+
+    resultado.innerHTML +=
+      '<br><b>ESTADO:</b> ENTREGA REGISTRADA';
+
     resultado.style.background = '#e5f5e9';
+
     botonRegistrar.style.display = 'none';
     botonNuevo.style.display = 'block';
 
-  } catch (error) {
+  } catch(error) {
+
     estado.textContent = error.message;
+
     botonRegistrar.disabled = false;
   }
+
 });
+
+/* =================================
+   10. SIGUIENTE TRABAJADOR
+================================= */
 
 botonNuevo.addEventListener('click', async () => {
+
   dniActual = '';
   ocupado = false;
+
   resultado.style.display = 'none';
   resultado.innerHTML = '';
+
   botonRegistrar.style.display = 'none';
   botonRegistrar.disabled = true;
+
   botonNuevo.style.display = 'none';
+
   estado.textContent = 'Preparando cámara...';
+
   await iniciarCamara();
+
 });
 
+/* =================================
+   11. INICIAR SISTEMA
+================================= */
+
 probarConexion();
+
 </script>
+
 </body>
 </html>
