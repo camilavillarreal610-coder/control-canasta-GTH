@@ -32,30 +32,30 @@ header h2{
 
 header p{
   margin:8px 0 0;
-  font-size:14px;
+  font-size:15px;
 }
 
 main{
   max-width:480px;
-  margin:18px auto;
+  margin:20px auto;
   padding:14px;
 }
 
 .card{
   background:white;
   padding:16px;
-  border-radius:16px;
+  border-radius:17px;
   box-shadow:0 3px 12px #00000012;
 }
 
 #estado{
+  padding:15px;
   margin-bottom:15px;
-  padding:14px;
   border-radius:10px;
   background:#edf1ee;
   text-align:center;
-  font-size:16px;
   font-weight:bold;
+  line-height:1.4;
 }
 
 #reader{
@@ -64,24 +64,18 @@ main{
   border-radius:12px;
 }
 
-#reader video{
-  object-fit:cover;
-}
-
 #resultado{
   display:none;
   margin-top:15px;
   padding:16px;
   border-radius:10px;
-  background:#f1f5f2;
   line-height:1.8;
   overflow-wrap:anywhere;
 }
 
 button{
-  display:block;
   width:100%;
-  padding:15px;
+  padding:16px 12px;
   margin-top:13px;
   border:0;
   border-radius:10px;
@@ -93,7 +87,7 @@ button{
 }
 
 button:disabled{
-  opacity:.5;
+  opacity:.55;
 }
 
 #nuevo{
@@ -109,8 +103,9 @@ button:disabled{
   text-align:center;
   font-size:12px;
   color:#68736c;
-  margin-top:15px;
+  margin-top:16px;
 }
+
 </style>
 </head>
 
@@ -130,7 +125,9 @@ button:disabled{
 
     <div id="resultado"></div>
 
-    <button id="registrar">CONFIRMAR ENTREGA</button>
+    <button id="registrar">
+      CONFIRMAR ENTREGA
+    </button>
 
     <button id="nuevo">
       ESCANEAR SIGUIENTE TRABAJADOR
@@ -147,10 +144,11 @@ button:disabled{
 'use strict';
 
 // =====================================
-// CONEXIÓN GOOGLE APPS SCRIPT
+// CONEXIÓN CON GOOGLE APPS SCRIPT
 // =====================================
 
-const API = 'https://script.google.com/macros/s/AKfycbx8fjLgeRjT6JGSdqCoX211W4yYZg4AB6z8ZSim9MB2APEc8-kP_OKo-OYlWeQQPxel/exec';
+const API =
+'https://script.google.com/macros/s/AKfycbx8fjLgeRjT6JGSdqCoX211W4yYZg4AB6z8ZSim9MB2APEc8-kP_OKo-OYlWeQQPxel/exec';
 
 // =====================================
 // VARIABLES
@@ -159,7 +157,7 @@ const API = 'https://script.google.com/macros/s/AKfycbx8fjLgeRjT6JGSdqCoX211W4yY
 let scanner = null;
 let dniActual = '';
 let ocupado = false;
-let consultaEnCurso = false;
+let camaraActiva = false;
 
 const estado = document.getElementById('estado');
 const resultado = document.getElementById('resultado');
@@ -167,33 +165,25 @@ const botonRegistrar = document.getElementById('registrar');
 const botonNuevo = document.getElementById('nuevo');
 
 // =====================================
-// CONSULTAR API MEDIANTE JSONP
+// CONSULTA JSONP
 // =====================================
 
 function consultarAPI(accion, dni) {
 
   return new Promise((resolve, reject) => {
 
-    const callback = 'gth_' +
+    const callback = 'gthCallback_' +
       Date.now() + '_' +
       Math.random().toString(36).substring(2, 10);
 
     const script = document.createElement('script');
 
-    let terminado = false;
-    let recibido = false;
+    let finalizado = false;
 
-    const url = new URL(API);
+    function limpiar() {
+      if (finalizado) return;
 
-    url.searchParams.set('accion', accion);
-    url.searchParams.set('dni', dni);
-    url.searchParams.set('callback', callback);
-    url.searchParams.set('_', Date.now());
-
-    function finalizar() {
-      if (terminado) return;
-
-      terminado = true;
+      finalizado = true;
 
       clearTimeout(temporizador);
 
@@ -203,57 +193,35 @@ function consultarAPI(accion, dni) {
     }
 
     const temporizador = setTimeout(() => {
-      finalizar();
-
+      limpiar();
       reject(new Error(
-        'Tiempo agotado. Google Apps Script no respondió a la página.'
+        'El servidor tardó demasiado. Intenta nuevamente.'
       ));
-    }, 30000);
+    }, 20000);
 
     window[callback] = function(datos) {
-
-      if (terminado) return;
-
-      recibido = true;
-      finalizar();
-
-      if (!datos || typeof datos.correcto !== 'boolean') {
-        reject(new Error('El servidor devolvió una respuesta inválida.'));
-        return;
-      }
-
+      limpiar();
       resolve(datos);
     };
 
     script.onerror = function() {
-
-      finalizar();
-
+      limpiar();
       reject(new Error(
-        'Error al cargar Google Apps Script. Verifica la conexión.'
+        'No se pudo recibir la respuesta de Google Apps Script.'
       ));
     };
 
-    script.onload = function() {
+    const url = new URL(API);
 
-      setTimeout(() => {
-
-        if (!recibido && !terminado) {
-          finalizar();
-
-          reject(new Error(
-            'Google cargó la página, pero no devolvió los datos.'
-          ));
-        }
-
-      }, 1000);
-    };
+    url.searchParams.set('accion', accion);
+    url.searchParams.set('dni', dni);
+    url.searchParams.set('callback', callback);
+    url.searchParams.set('_', Date.now().toString());
 
     script.async = true;
-    script.src = url.toString();
+    script.src = url.href;
 
-    document.body.appendChild(script);
-
+    document.head.appendChild(script);
   });
 }
 
@@ -281,29 +249,26 @@ async function iniciarCamara() {
       { facingMode: 'environment' },
       {
         fps: 10,
-        qrbox: {
-          width: 240,
-          height: 180
-        },
+        qrbox: { width: 240, height: 180 },
         aspectRatio: 1
       },
       codigo => {
-
-        if (ocupado || consultaEnCurso) return;
-
-        procesarDNI(codigo);
-
+        if (!ocupado) {
+          procesarDNI(codigo);
+        }
       },
       () => {}
     );
 
+    camaraActiva = true;
+
     estado.textContent =
-      'Cámara activa. Escanea el QR del trabajador.';
+      'CÁMARA ACTIVA. ESCANEA EL QR DEL TRABAJADOR.';
 
   } catch (error) {
 
     estado.textContent =
-      error.message || 'No se pudo activar la cámara.';
+      'No se pudo activar la cámara. Revisa los permisos del navegador.';
 
     botonNuevo.style.display = 'block';
 
@@ -316,8 +281,14 @@ async function iniciarCamara() {
 
 async function detenerCamara() {
 
-  if (scanner && scanner.isScanning) {
-    await scanner.stop();
+  if (scanner && camaraActiva) {
+    try {
+      await scanner.stop();
+    } catch (error) {
+      console.warn(error);
+    }
+
+    camaraActiva = false;
   }
 }
 
@@ -329,32 +300,27 @@ function extraerDNI(codigo) {
 
   const limpio = String(codigo).trim();
 
-  if (/^\d{8}$/.test(limpio)) {
-    return limpio;
-  }
-
-  const coincidencia = limpio.match(/\b\d{8}\b/);
-
-  return coincidencia ? coincidencia[0] : '';
+  return /^\d{8}$/.test(limpio) ? limpio : '';
 }
 
 // =====================================
-// PROTEGER TEXTO
+// PROTEGER TEXTO MOSTRADO
 // =====================================
 
 function escapar(valor) {
 
   return String(valor ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
   })[c]);
+
 }
 
 // =====================================
-// PROCESAR CÓDIGO QR
+// CONSULTAR TRABAJADOR
 // =====================================
 
 async function procesarDNI(codigo) {
@@ -365,33 +331,28 @@ async function procesarDNI(codigo) {
 
   dniActual = extraerDNI(codigo);
 
-  try {
-    await detenerCamara();
-  } catch (error) {
-    ocupado = false;
-    estado.textContent = 'No se pudo detener la cámara.';
-    botonNuevo.style.display = 'block';
-    return;
-  }
+  await detenerCamara();
 
   if (!dniActual) {
 
-    estado.textContent = 'El QR no contiene un DNI válido.';
+    estado.textContent =
+      'QR INVÁLIDO. El código debe contener 8 dígitos.';
+
     botonNuevo.style.display = 'block';
 
     return;
   }
 
-  estado.textContent = 'Consultando trabajador...';
-
-  consultaEnCurso = true;
+  estado.textContent = 'CONSULTANDO TRABAJADOR...';
 
   try {
 
     const respuesta = await consultarAPI('buscar', dniActual);
 
-    if (!respuesta.correcto) {
-      throw new Error(respuesta.mensaje);
+    if (!respuesta || respuesta.correcto !== true) {
+      throw new Error(
+        respuesta?.mensaje || 'Respuesta inválida del servidor.'
+      );
     }
 
     const t = respuesta.datos;
@@ -432,13 +393,9 @@ async function procesarDNI(codigo) {
 
   } catch (error) {
 
-    estado.textContent = error.message;
     resultado.style.display = 'none';
+    estado.textContent = error.message;
     botonNuevo.style.display = 'block';
-
-  } finally {
-
-    consultaEnCurso = false;
 
   }
 }
@@ -453,21 +410,26 @@ botonRegistrar.addEventListener('click', async () => {
 
   botonRegistrar.disabled = true;
 
-  estado.textContent = 'Registrando entrega...';
+  estado.textContent = 'REGISTRANDO ENTREGA...';
 
   try {
 
-    const respuesta = await consultarAPI('registrar', dniActual);
+    const respuesta = await consultarAPI(
+      'registrar',
+      dniActual
+    );
 
-    if (!respuesta.correcto) {
-      throw new Error(respuesta.mensaje);
+    if (!respuesta || respuesta.correcto !== true) {
+      throw new Error(
+        respuesta?.mensaje || 'No se pudo registrar la entrega.'
+      );
     }
 
     estado.textContent =
       '¡ENTREGA REGISTRADA CORRECTAMENTE!';
 
     resultado.innerHTML +=
-      '<br><br><b>ESTADO:</b> ENTREGA REGISTRADA';
+      '<br><b>ESTADO:</b> ENTREGA REGISTRADA';
 
     resultado.style.background = '#e5f5e9';
 
@@ -477,10 +439,10 @@ botonRegistrar.addEventListener('click', async () => {
   } catch (error) {
 
     estado.textContent = error.message;
-
     botonRegistrar.disabled = false;
 
   }
+
 });
 
 // =====================================
@@ -489,9 +451,10 @@ botonRegistrar.addEventListener('click', async () => {
 
 botonNuevo.addEventListener('click', async () => {
 
+  await detenerCamara();
+
   dniActual = '';
   ocupado = false;
-  consultaEnCurso = false;
 
   resultado.style.display = 'none';
   resultado.innerHTML = '';
@@ -501,7 +464,7 @@ botonNuevo.addEventListener('click', async () => {
 
   botonNuevo.style.display = 'none';
 
-  estado.textContent = 'Preparando cámara...';
+  estado.textContent = 'Preparando siguiente lectura...';
 
   await iniciarCamara();
 
