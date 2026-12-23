@@ -9,100 +9,135 @@
 <script src="https://unpkg.com/html5-qrcode"></script>
 
 <style>
-*{box-sizing:border-box}
-
-body{
-  margin:0;
-  font-family:Arial,sans-serif;
-  background:#f2f5f3;
-  color:#202820;
+* {
+  box-sizing: border-box;
 }
 
-header{
-  background:#174d35;
-  color:white;
-  padding:22px 12px;
-  text-align:center;
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f2f5f3;
+  color: #202820;
 }
 
-header h2{
-  margin:0;
-  font-size:22px;
+header {
+  background: #174d35;
+  color: white;
+  padding: 22px 12px;
+  text-align: center;
 }
 
-header p{
-  margin:8px 0 0;
-  font-size:15px;
+header h2 {
+  margin: 0;
+  font-size: 22px;
 }
 
-main{
-  max-width:480px;
-  margin:20px auto;
-  padding:14px;
+header p {
+  margin: 8px 0 0;
+  font-size: 15px;
 }
 
-.card{
-  background:white;
-  padding:17px;
-  border-radius:17px;
-  box-shadow:0 3px 12px #00000012;
+main {
+  max-width: 480px;
+  margin: 20px auto;
+  padding: 14px;
 }
 
-#estado{
-  padding:14px;
-  border-radius:10px;
-  background:#edf1ee;
-  text-align:center;
-  font-weight:bold;
-  margin-bottom:15px;
-  overflow-wrap:anywhere;
+.card {
+  background: white;
+  padding: 17px;
+  border-radius: 17px;
+  box-shadow: 0 3px 12px #00000012;
 }
 
-#reader{
-  width:100%;
-  overflow:hidden;
-  border-radius:12px;
+#estado {
+  padding: 14px;
+  border-radius: 10px;
+  background: #edf1ee;
+  text-align: center;
+  font-weight: bold;
+  margin-bottom: 15px;
+  overflow-wrap: anywhere;
 }
 
-#resultado{
-  display:none;
-  margin-top:15px;
-  padding:16px;
-  border-radius:10px;
-  line-height:1.8;
-  overflow-wrap:anywhere;
+#reader {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
 }
 
-button{
-  width:100%;
-  padding:16px 10px;
-  margin-top:13px;
-  border:0;
-  border-radius:10px;
-  background:#174d35;
-  color:white;
-  font-size:16px;
-  font-weight:bold;
+.manual {
+  margin-top: 20px;
+  padding: 15px;
+  background: #f2f5f3;
+  border-radius: 12px;
 }
 
-button:disabled{
-  opacity:.5;
+.manual p {
+  text-align: center;
+  margin: 0 0 12px;
+  font-weight: bold;
 }
 
-#nuevo{
-  display:none;
-  background:#52665a;
+#dniManual {
+  width: 100%;
+  padding: 15px;
+  border: 1px solid #cbd5ce;
+  border-radius: 10px;
+  font-size: 18px;
+  text-align: center;
+  letter-spacing: 2px;
 }
 
-#registrar{
-  display:none;
+#dniManual:focus {
+  outline: 2px solid #174d35;
 }
 
-#ayuda{
-  text-align:center;
-  color:#68736c;
-  font-size:12px;
-  margin-top:16px;
+button {
+  width: 100%;
+  padding: 16px 10px;
+  margin-top: 13px;
+  border: 0;
+  border-radius: 10px;
+  background: #174d35;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+#consultarManual {
+  background: #315f48;
+}
+
+#nuevo {
+  display: none;
+  background: #52665a;
+}
+
+#registrar {
+  display: none;
+}
+
+#resultado {
+  display: none;
+  margin-top: 15px;
+  padding: 16px;
+  border-radius: 10px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+#ayuda {
+  text-align: center;
+  color: #68736c;
+  font-size: 12px;
+  margin-top: 16px;
 }
 </style>
 </head>
@@ -115,59 +150,88 @@ button:disabled{
 </header>
 
 <main>
-<div class="card">
+  <div class="card">
 
-  <div id="estado">Comprobando conexión...</div>
+    <div id="estado">
+      Comprobando conexión...
+    </div>
 
-  <div id="reader"></div>
+    <div id="reader"></div>
 
-  <div id="resultado"></div>
+    <div class="manual">
+      <p>¿NO TIENE FOTOCHECK?</p>
 
-  <button id="registrar" disabled>
-    CONFIRMAR ENTREGA
-  </button>
+      <input
+        id="dniManual"
+        type="text"
+        inputmode="numeric"
+        maxlength="8"
+        placeholder="Escribir DNI de 8 dígitos"
+        autocomplete="off"
+      >
 
-  <button id="nuevo">
-    ESCANEAR SIGUIENTE TRABAJADOR
-  </button>
+      <button id="consultarManual" type="button">
+        CONSULTAR DNI
+      </button>
+    </div>
 
-  <div id="ayuda">
-    Sistema de control de entregas GTH
+    <div id="resultado"></div>
+
+    <button id="registrar" type="button" disabled>
+      CONFIRMAR ENTREGA
+    </button>
+
+    <button id="nuevo" type="button">
+      ESCANEAR SIGUIENTE TRABAJADOR
+    </button>
+
+    <div id="ayuda">
+      Sistema de control de entregas GTH
+    </div>
+
   </div>
-
-</div>
 </main>
 
 <script>
 'use strict';
 
-/* =================================
-   1. CONEXIÓN CON GOOGLE APPS SCRIPT
-================================= */
+/* =====================================
+   1. CONFIGURACIÓN
+===================================== */
 
 const API = 'https://script.google.com/macros/s/AKfycbx8fjLgeRjT6JGSdqCoX211W4yYZg4AB6z8ZSim9MB2APEc8-kP_OKo-OYlWeQQPxel/exec';
 
 const estado = document.getElementById('estado');
 const resultado = document.getElementById('resultado');
-const botonRegistrar = document.getElementById('registrar');
-const botonNuevo = document.getElementById('nuevo');
+
+const botonRegistrar =
+  document.getElementById('registrar');
+
+const botonNuevo =
+  document.getElementById('nuevo');
+
+const dniManual =
+  document.getElementById('dniManual');
+
+const consultarManual =
+  document.getElementById('consultarManual');
 
 let scanner = null;
 let dniActual = '';
 let ocupado = false;
 let conexionLista = false;
 
-/* =================================
-   2. CONSULTA JSONP
-================================= */
+/* =====================================
+   2. CONEXIÓN CON APPS SCRIPT
+===================================== */
 
 function consultarAPI(accion, dni = '') {
 
   return new Promise((resolve, reject) => {
 
-    const callback = 'gth_' +
-      Date.now() + '_' +
-      Math.random().toString(36).substring(2, 12);
+    const callback =
+      'gth_' + Date.now() + '_' +
+      Math.random().toString(36).substring(2, 10);
 
     const script = document.createElement('script');
 
@@ -178,33 +242,31 @@ function consultarAPI(accion, dni = '') {
 
     url.searchParams.set('accion', accion);
     url.searchParams.set('callback', callback);
-    url.searchParams.set('_', Date.now());
+    url.searchParams.set('_', String(Date.now()));
 
     if (dni) {
       url.searchParams.set('dni', dni);
     }
 
     const temporizador = setTimeout(() => {
+
       finalizar();
 
       reject(new Error(
-        'Tiempo agotado. Google Apps Script no respondió.'
+        'Tiempo agotado al consultar Google Apps Script.'
       ));
 
     }, 25000);
 
     function finalizar() {
+
       if (terminado) return;
 
       terminado = true;
 
       clearTimeout(temporizador);
 
-      try {
-        delete window[callback];
-      } catch(e) {
-        window[callback] = undefined;
-      }
+      delete window[callback];
 
       script.remove();
     }
@@ -216,7 +278,7 @@ function consultarAPI(accion, dni = '') {
       finalizar();
 
       if (!datos || typeof datos !== 'object') {
-        reject(new Error('El servidor devolvió una respuesta inválida.'));
+        reject(new Error('Respuesta inválida del servidor.'));
         return;
       }
 
@@ -228,7 +290,7 @@ function consultarAPI(accion, dni = '') {
       finalizar();
 
       reject(new Error(
-        'Safari no pudo cargar el archivo de respuesta de Google Apps Script. Revisa la implementación y la URL.'
+        'No se pudo cargar la respuesta de Google Apps Script. Revisa los permisos de implementación.'
       ));
     };
 
@@ -239,7 +301,7 @@ function consultarAPI(accion, dni = '') {
         finalizar();
 
         reject(new Error(
-          'El servidor cargó, pero no ejecutó la respuesta JSONP. Verifica doGet y responderJSONP.'
+          'El servidor cargó, pero no ejecutó la respuesta JSONP.'
         ));
       }
     };
@@ -252,24 +314,24 @@ function consultarAPI(accion, dni = '') {
   });
 }
 
-/* =================================
-   3. SEGURIDAD DE TEXTO
-================================= */
+/* =====================================
+   3. PROTEGER TEXTO MOSTRADO
+===================================== */
 
 function escapar(valor) {
 
   return String(valor ?? '').replace(/[&<>"']/g, c => ({
-    '&':'&amp;',
-    '<':'&lt;',
-    '>':'&gt;',
-    '"':'&quot;',
-    "'":'&#39;'
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
   })[c]);
 }
 
-/* =================================
-   4. PROBAR CONEXIÓN
-================================= */
+/* =====================================
+   4. COMPROBAR CONEXIÓN
+===================================== */
 
 async function probarConexion() {
 
@@ -281,13 +343,14 @@ async function probarConexion() {
 
     if (!respuesta || !respuesta.correcto) {
       throw new Error(
-        respuesta?.mensaje || 'Respuesta incorrecta del servidor.'
+        respuesta?.mensaje || 'Conexión no disponible.'
       );
     }
 
     conexionLista = true;
 
-    estado.textContent = 'Conexión correcta. Activando cámara...';
+    estado.textContent =
+      'Conexión correcta. Activando cámara...';
 
     await iniciarCamara();
 
@@ -295,16 +358,20 @@ async function probarConexion() {
 
     conexionLista = false;
 
-    estado.textContent = 'ERROR DE CONEXIÓN: ' + error.message;
+    estado.textContent =
+      'ERROR DE CONEXIÓN: ' + error.message;
 
-    botonNuevo.style.display = 'none';
+    // El ingreso manual permanece visible.
+    // No se permiten consultas hasta recuperar conexión.
+
     botonRegistrar.style.display = 'none';
+    botonNuevo.style.display = 'none';
   }
 }
 
-/* =================================
+/* =====================================
    5. ACTIVAR CÁMARA
-================================= */
+===================================== */
 
 async function iniciarCamara() {
 
@@ -313,7 +380,7 @@ async function iniciarCamara() {
     botonNuevo.style.display = 'none';
 
     if (!conexionLista) {
-      throw new Error('Primero debes conectar con el servidor.');
+      throw new Error('No hay conexión con el servidor.');
     }
 
     if (!window.Html5Qrcode) {
@@ -322,6 +389,10 @@ async function iniciarCamara() {
 
     if (!scanner) {
       scanner = new Html5Qrcode('reader');
+    }
+
+    if (scanner.isScanning) {
+      return;
     }
 
     await scanner.start(
@@ -340,7 +411,7 @@ async function iniciarCamara() {
       codigo => {
 
         if (!ocupado) {
-          procesarQR(codigo);
+          procesarDNI(extraerDNI(codigo));
         }
 
       },
@@ -349,20 +420,21 @@ async function iniciarCamara() {
 
     );
 
-    estado.textContent = 'CÁMARA ACTIVA. ESCANEA EL QR.';
+    estado.textContent =
+      'CÁMARA ACTIVA. ESCANEA EL QR.';
 
   } catch(error) {
 
     estado.textContent =
-      'No se pudo abrir la cámara. Permite el acceso desde Safari.';
+      'Cámara no disponible. Puedes ingresar el DNI manualmente.';
 
     botonNuevo.style.display = 'block';
   }
 }
 
-/* =================================
+/* =====================================
    6. DETENER CÁMARA
-================================= */
+===================================== */
 
 async function detenerCamara() {
 
@@ -371,9 +443,9 @@ async function detenerCamara() {
   }
 }
 
-/* =================================
-   7. EXTRAER DNI
-================================= */
+/* =====================================
+   7. EXTRAER DNI DEL QR
+===================================== */
 
 function extraerDNI(codigo) {
 
@@ -383,44 +455,56 @@ function extraerDNI(codigo) {
     return texto;
   }
 
-  const coincidencia = texto.match(
-    /(?:^|\D)(\d{8})(?:\D|$)/
-  );
+  const coincidencia =
+    texto.match(/(?:^|\D)(\d{8})(?:\D|$)/);
 
   return coincidencia ? coincidencia[1] : '';
 }
 
-/* =================================
-   8. BUSCAR TRABAJADOR
-================================= */
+/* =====================================
+   8. CONSULTAR TRABAJADOR
+===================================== */
 
-async function procesarQR(codigo) {
+async function procesarDNI(dni) {
+
+  if (ocupado) return;
+
+  if (!/^\d{8}$/.test(dni)) {
+
+    estado.textContent =
+      'El DNI debe tener exactamente 8 dígitos.';
+
+    return;
+  }
+
+  if (!conexionLista) {
+
+    estado.textContent =
+      'No hay conexión con Google Sheets.';
+
+    return;
+  }
 
   ocupado = true;
 
   botonRegistrar.style.display = 'none';
   botonRegistrar.disabled = true;
 
-  dniActual = extraerDNI(codigo);
+  consultarManual.disabled = true;
+
+  dniActual = dni;
 
   try {
 
     await detenerCamara();
 
-    if (!dniActual) {
-      throw new Error(
-        'El QR no contiene un DNI válido de 8 dígitos.'
-      );
-    }
-
     estado.textContent = 'Consultando trabajador...';
 
-    const respuesta = await consultarAPI(
-      'buscar',
-      dniActual
-    );
+    const respuesta =
+      await consultarAPI('buscar', dni);
 
     if (!respuesta || !respuesta.correcto) {
+
       throw new Error(
         respuesta?.mensaje || 'No se encontró al trabajador.'
       );
@@ -429,7 +513,7 @@ async function procesarQR(codigo) {
     const t = respuesta.datos;
 
     if (!t) {
-      throw new Error('El servidor no devolvió los datos del trabajador.');
+      throw new Error('No se recibieron los datos del trabajador.');
     }
 
     resultado.style.display = 'block';
@@ -484,12 +568,54 @@ async function procesarQR(codigo) {
     estado.textContent = error.message;
 
     botonNuevo.style.display = 'block';
+
+  } finally {
+
+    consultarManual.disabled = false;
   }
 }
 
-/* =================================
-   9. CONFIRMAR ENTREGA
-================================= */
+/* =====================================
+   9. INGRESO MANUAL DE DNI
+===================================== */
+
+dniManual.addEventListener('input', () => {
+
+  dniManual.value = dniManual.value
+    .replace(/\D/g, '')
+    .slice(0, 8);
+
+});
+
+consultarManual.addEventListener('click', async () => {
+
+  const dni = dniManual.value.trim();
+
+  if (!/^\d{8}$/.test(dni)) {
+
+    estado.textContent =
+      'Ingresa un DNI válido de 8 dígitos.';
+
+    dniManual.focus();
+
+    return;
+  }
+
+  await procesarDNI(dni);
+
+});
+
+dniManual.addEventListener('keydown', event => {
+
+  if (event.key === 'Enter') {
+    consultarManual.click();
+  }
+
+});
+
+/* =====================================
+   10. CONFIRMAR ENTREGA
+===================================== */
 
 botonRegistrar.addEventListener('click', async () => {
 
@@ -503,12 +629,11 @@ botonRegistrar.addEventListener('click', async () => {
 
   try {
 
-    const respuesta = await consultarAPI(
-      'registrar',
-      dniActual
-    );
+    const respuesta =
+      await consultarAPI('registrar', dniActual);
 
     if (!respuesta || !respuesta.correcto) {
+
       throw new Error(
         respuesta?.mensaje || 'No se pudo registrar la entrega.'
       );
@@ -534,14 +659,16 @@ botonRegistrar.addEventListener('click', async () => {
 
 });
 
-/* =================================
-   10. SIGUIENTE TRABAJADOR
-================================= */
+/* =====================================
+   11. SIGUIENTE TRABAJADOR
+===================================== */
 
 botonNuevo.addEventListener('click', async () => {
 
   dniActual = '';
   ocupado = false;
+
+  dniManual.value = '';
 
   resultado.style.display = 'none';
   resultado.innerHTML = '';
@@ -551,15 +678,15 @@ botonNuevo.addEventListener('click', async () => {
 
   botonNuevo.style.display = 'none';
 
-  estado.textContent = 'Preparando cámara...';
+  estado.textContent = 'Preparando siguiente trabajador...';
 
   await iniciarCamara();
 
 });
 
-/* =================================
-   11. INICIAR SISTEMA
-================================= */
+/* =====================================
+   12. INICIAR SISTEMA
+===================================== */
 
 probarConexion();
 
